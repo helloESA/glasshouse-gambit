@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glasshouse Gambit — a bloom-chain card duel</title>
+<style>
+  :root{
+    --paper:#f7ecd2; --paper2:#efe0bd; --ink:#2e4630; --ink2:#5b6b4c;
+    --gold:#c98a2d; --gold2:#a8742a; --leaf:#4e7a3a; --leaf2:#7ba05b;
+    --rain:#3a6ea5; --sun:#c98a2d; --stone:#a3542e; --plum:#7a4a63;
+    --rose:#d96c8a; --red:#a33b2e; --card:#fffdf4; --panel:#fff8e7;
+  }
+  *{box-sizing:border-box; margin:0; padding:0}
+  html,body{height:100%}
+  body{
+    font-family:"Trebuchet MS","Segoe UI",Verdana,sans-serif; color:var(--ink);
+    background:
+      radial-gradient(ellipse 90% 55% at 50% -10%, #fff6dc 0%, transparent 60%),
+      linear-gradient(180deg,#f3e5c3 0%,#ecd9ac 55%,#e2c98f 100%);
+    overflow:hidden; user-select:none;
+  }
+  #app{position:relative; width:1280px; height:720px; margin:0 auto; transform-origin:top center}
+  /* glasshouse arches backdrop */
+  #arches{position:absolute; inset:0; pointer-events:none; opacity:.55}
+  .screen{position:absolute; inset:0; display:none; padding:14px 18px}
+  .screen.on{display:block}
+  h1,h2,.display{font-family:Georgia,"Palatino Linotype","Book Antiqua",serif}
+  button{font-family:inherit; cursor:pointer}
+  .btn{
+    background:linear-gradient(180deg,#e0a83e,#c98a2d); color:#fff8e7; border:2px solid #8a5f20;
+    border-radius:12px; padding:12px 26px; font-size:19px; font-weight:800; letter-spacing:.5px;
+    box-shadow:0 4px 0 #8a5f20, 0 8px 16px rgba(90,60,10,.35); text-shadow:0 1px 2px rgba(90,50,0,.5);
+  }
+  .btn:hover{filter:brightness(1.07)} .btn:active{transform:translateY(3px); box-shadow:0 1px 0 #8a5f20}
+  .btn.small{padding:7px 14px; font-size:14px; border-radius:9px}
+  .btn.ghost{background:linear-gradient(180deg,#fff8e7,#f3e3bc); color:var(--ink); border-color:#b98a44; box-shadow:0 3px 0 #b98a44; text-shadow:none}
+  .panel{background:linear-gradient(180deg,var(--panel),#f7ead0); border:2px solid #b98a44; border-radius:14px;
+    box-shadow:inset 0 0 0 3px rgba(255,255,255,.55), 0 6px 14px rgba(90,60,10,.22)}
+  .tag{display:inline-block; background:var(--ink); color:var(--paper); border-radius:999px;
+    padding:2px 12px; font-size:12px; font-weight:800; letter-spacing:1.6px}
+
+  /* ---------- TITLE ---------- */
+  #titleScreen{text-align:center}
+  #titleScreen .kicker{letter-spacing:5px; font-size:14px; font-weight:800; color:#8a6d3b; margin-top:6px}
+  #gameTitle{font-size:76px; line-height:1.02; color:var(--ink); text-shadow:0 3px 0 #d9c491, 0 7px 18px rgba(90,60,10,.35)}
+  #gameTitle .accent{color:var(--leaf)}
+  #subtitle{font-size:19px; color:var(--ink2); font-style:italic; margin-top:2px}
+  #ladder{display:flex; gap:12px; justify-content:center; margin:16px auto 4px; width:1120px}
+  .rung{flex:1; padding:10px 6px 8px; position:relative}
+  .rung .fig{height:150px; display:flex; align-items:flex-end; justify-content:center}
+  .rung .fig svg{height:150px}
+  .rung .rname{font-family:Georgia,serif; font-weight:700; font-size:17px; margin-top:4px}
+  .rung .rwing{font-size:12px; color:var(--ink2); font-weight:700; letter-spacing:.6px}
+  .rung .rrule{font-size:12px; margin-top:5px; background:#f3d9c8; border-radius:7px; padding:4px 6px; min-height:32px}
+  .rung .rlife{font-size:13px; font-weight:800; color:var(--red); margin-top:5px}
+  .rung.done{opacity:.62} .rung.done::after{content:"FIRST BLOOM ✓"; position:absolute; top:8px; right:8px;
+    background:var(--leaf); color:#fff; font-size:10px; font-weight:800; padding:3px 8px; border-radius:999px; transform:rotate(6deg)}
+  .rung.next{outline:3px solid var(--gold); outline-offset:2px}
+  #titleFoot{display:flex; gap:14px; align-items:center; justify-content:center; margin-top:14px}
+  #titleStats{font-size:15px; font-weight:700; color:var(--ink2)}
+  #howto{width:1120px; margin:12px auto 0; padding:9px 16px; font-size:14.5px; line-height:1.45; text-align:left}
+  #howto b{color:var(--leaf)}
+
+  /* ---------- DUEL ---------- */
+  #duelScreen{padding:10px 14px}
+  #topbar{display:flex; justify-content:space-between; align-items:center; height:44px}
+  #topbar .wing{font-family:Georgia,serif; font-size:21px; font-weight:700}
+  #topbar .wing small{display:block; font-family:inherit; font-size:11.5px; letter-spacing:2.2px; color:#8a6d3b; font-weight:800}
+  #roundBox{text-align:right; font-weight:800; font-size:16px}
+  #roundBox small{display:block; color:var(--ink2); font-size:12px; font-weight:700}
+  #arena{display:flex; gap:12px; height:410px; margin-top:4px}
+  .side{width:228px; padding:10px 10px 8px; text-align:center; position:relative; display:flex; flex-direction:column}
+  .side .fig{height:192px; display:flex; align-items:flex-end; justify-content:center; position:relative}
+  .side .fig svg{height:192px; width:auto}
+  .wardDome{position:absolute; inset:2px 6px 0; border:3px solid rgba(122,178,221,.85); border-bottom:none;
+    border-radius:120px 120px 0 0; background:radial-gradient(ellipse at 50% 0%, rgba(190,225,250,.5), transparent 65%); pointer-events:none}
+  .side .sname{font-family:Georgia,serif; font-size:19px; font-weight:700; margin-top:2px}
+  .side .stitle{font-size:11.5px; letter-spacing:1.4px; color:#8a6d3b; font-weight:800}
+  .lifeRow{display:flex; align-items:baseline; justify-content:center; gap:8px; margin-top:2px}
+  .lifeNum{font-size:46px; font-weight:900; line-height:1; font-family:Georgia,serif}
+  .lifeNum.rival{color:var(--red)} .lifeNum.you{color:var(--leaf)}
+  .lifeLbl{font-size:12px; font-weight:800; letter-spacing:1.2px; color:var(--ink2); text-align:left; line-height:1.25}
+  .hpbar{height:11px; background:#e4d3ab; border:1.5px solid #b98a44; border-radius:999px; overflow:hidden; margin:5px 4px 0}
+  .hpbar i{display:block; height:100%; border-radius:999px; transition:width .5s}
+  .hpbar .rivalFill{background:linear-gradient(90deg,#c2543e,#a33b2e)}
+  .hpbar .youFill{background:linear-gradient(90deg,#7ba05b,#4e7a3a)}
+  #intentBox{margin-top:8px; background:linear-gradient(180deg,#f8e3d2,#f3d9c8); border:2px solid #c98a6a;
+    border-radius:10px; padding:7px 9px; font-size:14px; text-align:left; line-height:1.35}
+  #intentBox .ihead{font-size:11px; font-weight:900; letter-spacing:1.6px; color:#a3542e}
+  #intentBox .regrow{font-weight:800; color:var(--leaf)}
+  #sapBox{margin-top:8px; font-size:16px; font-weight:800}
+  #sapBox .pip{display:inline-block; width:19px; height:19px; border-radius:50%;
+    background:radial-gradient(circle at 35% 35%,#a8d4f0,#3a6ea5); border:2px solid #2c557f; margin:0 3px; vertical-align:-3px}
+  #sapBox .pip.off{background:#e4d3ab; border-color:#b98a44}
+  #boonRow{margin-top:7px; font-size:12.5px; color:var(--ink2); font-weight:700; line-height:1.5}
+
+  #table{flex:1; position:relative; padding:10px 14px;
+    background:
+      radial-gradient(ellipse 80% 60% at 50% 38%, rgba(255,252,230,.75), transparent 70%),
+      linear-gradient(180deg,#e6efc9,#d3e4b2 60%,#c2d99b);
+    border:2.5px solid var(--leaf2); border-radius:16px;
+    box-shadow:inset 0 0 0 4px rgba(255,255,255,.4), 0 6px 14px rgba(60,90,30,.25)}
+  #oppHand{display:flex; justify-content:center; gap:7px; height:56px}
+  .cardBack{width:42px; height:56px; border-radius:7px; border:2px solid #5d3750;
+    background:repeating-linear-gradient(45deg,#7a4a63 0 7px,#6d4057 7px 14px); position:relative;
+    box-shadow:0 3px 6px rgba(60,30,50,.35)}
+  .cardBack::after{content:"✿"; position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    color:#f3d9e4; font-size:24px}
+  #oppHandLbl{text-align:center; font-size:11.5px; font-weight:800; letter-spacing:1.6px; color:var(--ink2); margin-top:3px}
+  #trellisWrap{margin-top:8px}
+  #chainHead{display:flex; justify-content:space-between; align-items:center; font-weight:900; font-size:17px}
+  #chainHead .mult{background:var(--rose); color:#fff; border-radius:999px; padding:2px 14px; font-size:16px;
+    box-shadow:0 3px 8px rgba(180,70,110,.4)}
+  #trellis{height:52px; position:relative; margin-top:2px}
+  #stagedRow{display:flex; justify-content:center; gap:10px; min-height:124px; margin-top:2px}
+  #stagedEmpty{align-self:center; color:var(--ink2); font-style:italic; font-size:15px; text-align:center; line-height:1.5}
+  #previewBar{margin-top:8px; background:var(--ink); color:var(--paper); border-radius:11px; padding:9px 14px;
+    font-size:16.5px; text-align:center; line-height:1.4; min-height:46px;
+    box-shadow:0 5px 12px rgba(30,50,30,.35)}
+  #previewBar b{color:#ffd98a} #previewBar .good{color:#a8e08a; font-weight:900} #previewBar .bad{color:#ffb09a; font-weight:900}
+  #tableFoot{display:flex; justify-content:space-between; align-items:center; margin-top:8px; font-size:13.5px; font-weight:700; color:var(--ink2)}
+  #logLine{flex:1; text-align:left; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+
+  #handRow{display:flex; justify-content:center; gap:12px; height:172px; margin-top:6px; align-items:flex-start}
+  .card{width:138px; height:168px; background:linear-gradient(180deg,var(--card),#fdf3da); border-radius:13px;
+    border:3px solid var(--leaf); padding:8px 9px; position:relative; cursor:pointer; flex:none;
+    box-shadow:0 7px 14px rgba(90,60,10,.28); transition:transform .16s, box-shadow .16s; text-align:left}
+  .card:hover{transform:translateY(-14px) rotate(-.6deg); box-shadow:0 16px 24px rgba(90,60,10,.35)}
+  .card.staged{transform:translateY(-8px); outline:3.5px solid var(--gold); outline-offset:2px}
+  .card.unaffordable{filter:grayscale(.55) brightness(.94)}
+  .card .chead{display:flex; justify-content:space-between; align-items:flex-start}
+  .card .cval{font-family:Georgia,serif; font-size:34px; font-weight:900; line-height:.95}
+  .card .ccost{width:31px; height:31px; border-radius:50% 50% 50% 5px; transform:rotate(45deg);
+    background:radial-gradient(circle at 35% 35%,#a8d4f0,#3a6ea5); border:2px solid #2c557f;
+    display:flex; align-items:center; justify-content:center; flex:none}
+  .card .ccost span{transform:rotate(-45deg); color:#fff; font-weight:900; font-size:16px; text-shadow:0 1px 2px rgba(0,40,80,.6)}
+  .card .cart{height:50px; display:flex; align-items:center; justify-content:center; margin-top:1px}
+  .card .cart svg{height:48px}
+  .card .cname{font-family:Georgia,serif; font-weight:700; font-size:15.5px; line-height:1.12; min-height:35px}
+  .card .ceff{font-size:12.5px; color:var(--ink2); font-weight:700; line-height:1.3}
+  .card .ckey{position:absolute; top:-11px; left:-9px; background:var(--ink); color:var(--paper); width:24px; height:24px;
+    border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:900;
+    border:2px solid var(--paper); box-shadow:0 3px 6px rgba(0,0,0,.3)}
+  .card.mini{width:104px; height:132px; padding:6px 7px; cursor:default}
+  .card.mini:hover{transform:none}
+  .card.mini .cval{font-size:25px} .card.mini .cart{height:42px} .card.mini .cart svg{height:40px}
+  .card.mini .cname{font-size:12.5px; min-height:28px} .card.mini .ceff{font-size:11px}
+  .card.mini .ccost{width:24px;height:24px} .card.mini .ccost span{font-size:13px}
+  .suit-leaf{border-color:var(--leaf)} .suit-leaf .cval{color:var(--leaf)}
+  .suit-rain{border-color:var(--rain)} .suit-rain .cval{color:var(--rain)}
+  .suit-sun{border-color:var(--sun)} .suit-sun .cval{color:#b87a24}
+  .suit-stone{border-color:var(--stone)} .suit-stone .cval{color:var(--stone)}
+  #controls{display:flex; justify-content:center; gap:12px; align-items:center; height:50px}
+  #hintLine{text-align:center; font-size:14px; font-weight:700; color:var(--plum); min-height:20px}
+
+  /* ---------- DRAFT / END ---------- */
+  .centerWrap{width:980px; margin:26px auto 0; text-align:center; padding:26px 34px}
+  .centerWrap h2{font-size:52px; line-height:1.05}
+  .centerWrap .sub{font-size:18px; color:var(--ink2); font-style:italic; margin-top:4px}
+  #draftRow{display:flex; gap:16px; justify-content:center; margin-top:20px}
+  .boonCard{width:272px; padding:18px 16px 14px; cursor:pointer; transition:transform .15s}
+  .boonCard:hover{transform:translateY(-8px); outline:3px solid var(--gold)}
+  .boonCard .bart{height:96px; display:flex; align-items:center; justify-content:center}
+  .boonCard .bart svg{height:94px}
+  .boonCard .bname{font-family:Georgia,serif; font-size:21px; font-weight:700; margin-top:6px}
+  .boonCard .bdesc{font-size:14.5px; color:var(--ink2); line-height:1.45; margin-top:5px; min-height:63px}
+  .statGrid{display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin:20px 0 6px}
+  .statBox{background:#fdf6e0; border:2px solid #d9c491; border-radius:12px; padding:12px 6px}
+  .statBox .sv{font-family:Georgia,serif; font-size:36px; font-weight:900; line-height:1}
+  .statBox .sl{font-size:11.5px; font-weight:800; letter-spacing:1.3px; color:var(--ink2); margin-top:4px}
+  #turningPoint{font-size:16.5px; margin:12px 0 4px; line-height:1.5}
+  #turningPoint b{color:var(--leaf)}
+  .endFig{height:190px; display:flex; justify-content:center; align-items:flex-end; margin-top:6px}
+  .endFig svg{height:190px; width:auto}
+  #toast{position:absolute; left:50%; top:120px; transform:translateX(-50%); background:var(--ink); color:var(--paper);
+    font-family:Georgia,serif; font-size:30px; font-weight:700; padding:12px 34px; border-radius:999px;
+    opacity:0; pointer-events:none; transition:opacity .25s; z-index:50; box-shadow:0 10px 26px rgba(30,50,30,.45); white-space:nowrap}
+  .floatNum{position:absolute; font-family:Georgia,serif; font-weight:900; font-size:34px; pointer-events:none; z-index:40;
+    text-shadow:0 2px 0 rgba(255,248,231,.9); animation:floatUp 1.15s ease-out forwards}
+  @keyframes floatUp{from{opacity:1; transform:translateY(0)} to{opacity:0; transform:translateY(-64px)}}
+  @keyframes sway{0%,100%{transform:rotate(-1.1deg)} 50%{transform:rotate(1.1deg)}}
+  .sway{animation:sway 3.6s ease-in-out infinite; transform-origin:50% 100%}
+  @keyframes bloomPop{0%{transform:scale(.4)} 60%{transform:scale(1.35)} 100%{transform:scale(1)}}
+  .bloomPop{animation:bloomPop .45s ease-out}
+</style>
+</head>
+<body>
+<div id="app">
+  <svg id="arches" viewBox="0 0 1280 720" preserveAspectRatio="none" aria-hidden="true">
+    <g fill="none" stroke="#b98a44" stroke-width="5">
+      <path d="M40 720 L40 260 Q40 40 320 40 L960 40 Q1240 40 1240 260 L1240 720"/>
+      <path d="M200 720 L200 300 Q200 120 420 120 L860 120 Q1080 120 1080 300 L1080 720" opacity=".6"/>
+      <path d="M640 40 L640 720" opacity=".35"/><path d="M320 40 L320 720" opacity=".3"/><path d="M960 40 L960 720" opacity=".3"/>
+      <path d="M40 300 L1240 300" opacity=".3"/>
+    </g>
+    <g fill="#7ba05b" opacity=".5">
+      <circle cx="90" cy="660" r="34"/><circle cx="150" cy="686" r="26"/><circle cx="1190" cy="660" r="34"/><circle cx="1130" cy="686" r="26"/>
+    </g>
+  </svg>
+
+  <!-- TITLE -->
+  <section id="titleScreen" class="screen">
+    <div class="kicker">THE FIVE WINGS OF THE GREAT GLASSHOUSE</div>
+    <h1 id="gameTitle">GLASSHOUSE <span class="accent">GAMBIT</span></h1>
+    <div id="subtitle">Out-bloom five rival gardeners. Chain one suit, grow the vine, take the First Bloom.</div>
+    <div id="ladder"></div>
+    <div id="titleFoot">
+      <button class="btn" id="startBtn">▶ &nbsp;BEGIN THE GAMBIT</button>
+      <span id="titleStats">48 illustrated cards · 4 suits · bloom-chain combos · seed boons · pollinators</span>
+    </div>
+    <div id="howto" class="panel">
+      <b>How to play:</b> stage cards from your hand (click or keys 1–5), then <b>END TURN</b> to commit.
+      Cards of one suit in a row grow the <b>Bloom Chain vine</b> — its length multiplies your attack.
+      Beat the rival's <b>Regrowth</b> threshold or they grow back. Spent hands become <b>Compost</b> that feeds the next chain.
+      Watch the <b>Season Dial</b>, read the rival's <b>intent</b>, and draft a <b>seed boon</b> after every wing.
+    </div>
+  </section>
+
+  <!-- DUEL -->
+  <section id="duelScreen" class="screen">
+    <div id="topbar">
+      <div class="wing"><small id="wingKicker">WING 3 OF 5 · ORCHID HOUSE</small><span id="wingName">Madame Vine's Conservatory</span></div>
+      <div id="seasonBox"></div>
+      <div id="roundBox"><span id="roundLbl">ROUND 1</span><small id="deckLbl">Deck 24 · Compost 0</small></div>
+    </div>
+    <div id="arena">
+      <div class="side panel" id="rivalSide"></div>
+      <div id="table">
+        <div id="oppHand"></div>
+        <div id="oppHandLbl">RIVAL HAND</div>
+        <div id="trellisWrap">
+          <div id="chainHead"><span id="chainLbl">🌸 BLOOM CHAIN</span><span class="mult" id="multLbl">×1.0</span></div>
+          <div id="trellis"></div>
+        </div>
+        <div id="stagedRow"></div>
+        <div id="previewBar"></div>
+        <div id="tableFoot"><span id="logLine"></span><span id="compostLbl"></span></div>
+      </div>
+      <div class="side panel" id="youSide"></div>
+    </div>
+    <div id="handRow"></div>
+    <div id="hintLine"></div>
+    <div id="controls">
+      <button class="btn ghost small" id="hintBtn">💡 Gardener's Eye (H)</button>
+      <button class="btn ghost small" id="undoBtn">↩ Unstage all (U)</button>
+      <button class="btn" id="endBtn">END TURN ▶</button>
+      <button class="btn ghost small" id="rulesBtn">📜 Rules</button>
+    </div>
+  </section>
+
+  <!-- DRAFT -->
+  <section id="draftScreen" class="screen">
+    <div class="centerWrap panel">
+      <span class="tag">FIRST BLOOM TAKEN</span>
+      <h2 id="draftTitle">Choose a seed boon</h2>
+      <div class="sub" id="draftSub">One seed travels with you to the next wing.</div>
+      <div id="draftRow"></div>
+    </div>
+  </section>
+
+  <!-- END -->
+  <section id="endScreen" class="screen">
+    <div class="centerWrap panel" id="endWrap"></div>
+  </section>
+
+  <div id="toast"></div>
+</div>
+<script>
+"use strict";
+/* ================= Glasshouse Gambit =================
+   Original bloom-chain card duel. All art is inline SVG drawn by this file;
+   all sound is synthesized with WebAudio. No network, no libraries. */
+const $ = id => document.getElementById(id);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+let seed = 20261218;
+function rnd(){ seed=(seed*1664525+1013904223)>>>0; return seed/4294967296; }
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(rnd()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+const params = new URLSearchParams(location.search);
+if(params.get('seed')) seed = parseInt(params.get('seed'),10)||seed;
+
+/* ---------- suits ---------- */
+const SUITS = {
+  leaf:{name:'Leaf', color:'#4e7a3a', beats:'stone', glyph:'leaf'},
+  rain:{name:'Rain', color:'#3a6ea5', beats:'leaf',  glyph:'drop'},
+  sun: {name:'Sun',  color:'#b87a24', beats:'rain',  glyph:'sun'},
+  stone:{name:'Stone',color:'#a3542e', beats:'sun',  glyph:'gem'},
+};
+const SUIT_ORDER=['leaf','rain','sun','stone'];
+function suitSVG(suit,size){
+  const c=SUITS[suit].color, s=size||44;
+  if(suit==='leaf') return `<svg width="${s}" height="${s}" viewBox="0 0 48 48"><path d="M40 6 Q14 8 8 34 Q6 42 8 42 Q34 40 40 14 Z" fill="${c}"/><path d="M10 40 Q22 24 38 10" stroke="#dcebc8" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`;
+  if(suit==='rain') return `<svg width="${s}" height="${s}" viewBox="0 0 48 48"><path d="M24 4 Q38 24 38 33 a14 13 0 1 1 -28 0 Q10 24 24 4" fill="${c}"/><ellipse cx="18" cy="32" rx="4" ry="6" fill="#cfe6f7" opacity=".85"/></svg>`;
+  if(suit==='sun'){ let rays=''; for(let i=0;i<8;i++){const a=i*Math.PI/4; rays+=`<line x1="${24+Math.cos(a)*14}" y1="${24+Math.sin(a)*14}" x2="${24+Math.cos(a)*21}" y2="${24+Math.sin(a)*21}" stroke="${c}" stroke-width="4" stroke-linecap="round"/>`;}
+    return `<svg width="${s}" height="${s}" viewBox="0 0 48 48">${rays}<circle cx="24" cy="24" r="12" fill="#e8a13a" stroke="${c}" stroke-width="3"/></svg>`; }
+  return `<svg width="${s}" height="${s}" viewBox="0 0 48 48"><path d="M24 4 L42 24 L24 44 L6 24 Z" fill="${c}"/><path d="M24 4 L32 24 L24 44 L16 24 Z" fill="#c97a4a"/><path d="M6 24 H42" stroke="#7a3c1e" stroke-width="2.5"/></svg>`;
+}
+/* card art: suit glyph over a small original scene motif per card kind */
+function cardArt(card){
+  const c=SUITS[card.suit].color;
+  const motif={
+    atk:`<path d="M14 58 Q30 20 50 8" stroke="${c}" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="52" cy="8" r="6" fill="${c}"/>`,
+    ward:`<path d="M8 56 a24 24 0 0 1 48 0" fill="rgba(150,200,240,.35)" stroke="#7ab2dd" stroke-width="3.5"/>`,
+    heal:`<path d="M32 56 V30 M32 40 q-12 0 -14 -12 q12 0 14 12 M32 34 q12 0 14 -12 q-12 0 -14 12" stroke="${c}" stroke-width="4" fill="none" stroke-linecap="round"/>`,
+    draw:`<rect x="14" y="18" width="24" height="34" rx="4" fill="#fff8e7" stroke="${c}" stroke-width="3" transform="rotate(-9 26 35)"/><rect x="28" y="14" width="24" height="34" rx="4" fill="#fdf3da" stroke="${c}" stroke-width="3" transform="rotate(8 40 31)"/>`,
+    sap:`<path d="M32 6 Q46 28 46 38 a14 13 0 1 1 -28 0 Q18 28 32 6" fill="#3a6ea5"/><ellipse cx="26" cy="37" rx="4" ry="6" fill="#cfe6f7"/>`,
+  }[card.kind]||'';
+  return `<svg viewBox="0 0 64 64">${motif}<g transform="translate(38,34) scale(.52)">${suitSVG(card.suit,48).replace(/<\/?svg[^>]*>/g,'')}</g></svg>`;
+}
+
+/* ---------- 48 cards: 4 suits x 12 ---------- */
+const CARD_NAMES={
+  leaf:['Sprout','Fern Lance','Ivy Snare','Thorn Volley','Bramble Wall','Petal Mend','Vine Lash','Hedge Knight','Seed Scatter','Canopy Spear','Rose Guillotine','Elderwood Heart'],
+  rain:['Dewdrop','Puddle Splash','Rain Spear','Hail Veil','Brook Runner','Spring Rain','Cistern Guard','Hailstones','Spring Thaw','Floodgate','Storm Herald','Deluge Bloom'],
+  sun:['Sunbeam','Solar Bloom','Sun Lance','Dawn Chorus','Sunshade','Golden Hour','Photosynth','Flare Petal','Solstice','Ember Pollen','Corona Crown','Noon Zenith'],
+  stone:['Pebble','Stone Pot','Terrace Step','Gravel Guard','Lichen Mend','Spring Seep','Granite Bloom','Slate Edge','Boulder Roll','Obsidian Edge','Terraced Titan','Mountain Root'],
+};
+const CARD_TEMPLATE=[ // value, cost, kind, power
+  [3,0,'draw',1],[5,1,'atk',5],[6,1,'atk',6],[8,2,'atk',8],[5,1,'ward',7],[4,1,'heal',6],
+  [7,2,'atk',9],[8,2,'ward',11],[6,1,'sap',1],[9,2,'atk',10],[11,3,'atk',14],[10,3,'heal',12],
+];
+const ALL_CARDS=[];
+for(const suit of SUIT_ORDER) CARD_NAMES[suit].forEach((name,i)=>{
+  const [value,cost,kind,power]=CARD_TEMPLATE[i];
+  ALL_CARDS.push({id:suit+i, suit, name, value, cost, kind, power});
+});
+function effText(c){
+  return {atk:`Attack ${c.power}`, ward:`Ward +${c.power}`, heal:`Heal ${c.power}`,
+          draw:`Draw ${c.power} card`, sap:`+${c.power} Sap next turn`}[c.kind];
+}
+
+/* ---------- rivals ---------- */
+const RIVALS=[
+ {name:'Pippa Fern', title:'KEEPER OF THE FERN WING', wing:'Fern Wing', life:26, affinity:'leaf',
+  rule:'Overgrowth: your hand is 4 cards.', ruleId:'overgrowth', regrow:7,
+  skin:'#f2c49b', hair:'#4e7a3a', hairStyle:'cap', dress:'#7ba05b', bodice:'#a8cc84', tool:'can',
+  intents:[['atk',5],['ward',5],['atk',7],['heal',4]]},
+ {name:'Brother Brine', title:'KEEPER OF THE MIST WING', wing:'Mist Wing', life:32, affinity:'rain',
+  rule:'Frost: Rain cards cost +1 Sap in round 1.', ruleId:'frost', regrow:9,
+  skin:'#e8b48c', hair:'#3a4a6b', hairStyle:'hood', dress:'#3a6ea5', bodice:'#5a8ab5', tool:'staff',
+  intents:[['atk',7],['ward',7],['atk',9],['buff',2]]},
+ {name:'Madame Vine', title:'KEEPER OF THE ORCHID WING', wing:'Orchid Wing', life:38, affinity:'stone',
+  rule:'Thorn Mirror: first card each turn bites back 2.', ruleId:'mirror', regrow:12,
+  skin:'#f2c49b', hair:'#57456b', hairStyle:'bun', dress:'#5b7a43', bodice:'#7a4a63', tool:'shears',
+  intents:[['atk',9],['ward',8],['atk',11],['heal',6]]},
+ {name:'Solana Reyes', title:'KEEPER OF THE SOLAR WING', wing:'Solar Wing', life:42, affinity:'sun',
+  rule:'Drought: you start each turn with 2 Sap.', ruleId:'drought', regrow:14,
+  skin:'#d99a68', hair:'#8a3c1e', hairStyle:'sunhat', dress:'#c98a2d', bodice:'#e8a13a', tool:'fan',
+  intents:[['atk',10],['buff',3],['atk',13],['ward',10]]},
+ {name:'The Elder Gardener', title:'KEEPER OF THE ELDERWOOD', wing:'Elderwood', life:50, affinity:'leaf',
+  rule:'Deep Roots: Regrowth heals double.', ruleId:'roots', regrow:16,
+  skin:'#e8c8a8', hair:'#d8d2c4', hairStyle:'beard', dress:'#42592e', bodice:'#5b7a43', tool:'staff',
+  intents:[['atk',12],['ward',12],['atk',15],['heal',9],['buff',3]]},
+];
+const BOONS=[
+ {id:'bee', name:'Honeybee Pollinator', desc:'A bee joins your table: Leaf attacks +2, forever.', art:'bee'},
+ {id:'butterfly', name:'Glasswing Butterfly', desc:'Heal 2 whenever your Bloom Chain reaches ×3.', art:'butterfly'},
+ {id:'compost', name:'Rich Compost', desc:'Compost feeds the chain twice as fast (every 3).', art:'compost'},
+ {id:'can', name:'Brass Watering Can', desc:'+6 max life and heal 10 now.', art:'can'},
+ {id:'dial', name:'Brass Season Dial', desc:'Season bonus is +4 instead of +2.', art:'dial'},
+ {id:'gloves', name:'Thornproof Gloves', desc:'Take 2 less damage from every rival attack.', art:'gloves'},
+ {id:'seeds', name:'Pocket of Wild Seeds', desc:'Draw +1 card at the start of every turn.', art:'seeds'},
+ {id:'trellis', name:'Iron Trellis', desc:'Bloom Chain multiplier grows by +0.25 more per link.', art:'trellis'},
+];
+function boonArt(kind){
+  const art={
+    bee:'<ellipse cx="32" cy="38" rx="17" ry="13" fill="#e8c83a"/><path d="M26 27 v22 M36 26 v24" stroke="#4a3a1e" stroke-width="6"/><ellipse cx="24" cy="20" rx="11" ry="7" fill="#dceefb" opacity=".9" transform="rotate(-24 24 20)"/><ellipse cx="42" cy="20" rx="11" ry="7" fill="#dceefb" opacity=".9" transform="rotate(24 42 20)"/><circle cx="47" cy="36" r="2.6" fill="#2e4630"/>',
+    butterfly:'<ellipse cx="18" cy="26" rx="14" ry="10" fill="#b8a8e0" transform="rotate(-28 18 26)"/><ellipse cx="46" cy="26" rx="14" ry="10" fill="#b8a8e0" transform="rotate(28 46 26)"/><ellipse cx="20" cy="44" rx="11" ry="8" fill="#d96c8a" transform="rotate(24 20 44)"/><ellipse cx="44" cy="44" rx="11" ry="8" fill="#d96c8a" transform="rotate(-24 44 44)"/><rect x="29" y="18" width="6" height="34" rx="3" fill="#4a3350"/>',
+    compost:'<path d="M12 34 h40 l-5 22 h-30 Z" fill="#a3542e"/><path d="M32 34 q0 -16 14 -20 q2 14 -14 20 M32 34 q0 -14 -12 -18 q-2 13 12 18" fill="#4e7a3a"/>',
+    can:'<path d="M18 26 h30 l-4 30 h-22 Z" fill="#3a6ea5"/><path d="M48 30 l12 -8 M18 32 q-10 2 -12 12" stroke="#3a6ea5" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="62" cy="18" r="3" fill="#7fb2dd"/>',
+    dial:'<circle cx="32" cy="32" r="24" fill="#fdf3da" stroke="#a8742a" stroke-width="4"/><path d="M32 32 L44 18" stroke="#a33b2e" stroke-width="4" stroke-linecap="round"/><circle cx="32" cy="32" r="4" fill="#a8742a"/>',
+    gloves:'<path d="M22 56 V28 a6 6 0 0 1 12 0 V20 a6 6 0 0 1 12 0 v22 q0 14 -12 14 Z" fill="#7ba05b" stroke="#4e7a3a" stroke-width="3"/>',
+    seeds:'<path d="M18 24 h28 l4 32 h-36 Z" fill="#c9b892"/><ellipse cx="27" cy="40" rx="4" ry="6" fill="#8a6d3b"/><ellipse cx="38" cy="46" rx="4" ry="6" fill="#a8742a"/>',
+    trellis:'<path d="M14 58 V14 M32 58 V8 M50 58 V14 M10 28 H54 M10 44 H54" stroke="#5a6e8c" stroke-width="4" stroke-linecap="round"/><path d="M14 52 q18 -22 36 -34" stroke="#4e7a3a" stroke-width="4" fill="none"/><circle cx="50" cy="16" r="6" fill="#d96c8a"/>',
+  }[kind]||'';
+  return `<svg viewBox="0 0 64 64">${art}</svg>`;
+}
+
+/* ---------- original SVG figures ---------- */
+function figureSVG(person, opts){
+  const o=Object.assign({apprentice:false},opts||{});
+  const skin=person.skin, hair=person.hair, dress=person.dress, bodice=person.bodice;
+  let hairTop='', tool='', extra='';
+  if(person.hairStyle==='bun'){
+    hairTop=`<path d="M73 58 a27 27 0 0 1 54 0 q-6 -16 -27 -16 q-21 0 -27 16" fill="${hair}"/>
+      <circle cx="100" cy="30" r="14" fill="${hair}" stroke="#46365a" stroke-width="2"/>
+      <path d="M88 24 q12 -8 24 0" stroke="#b8a8cc" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path d="M86 34 q14 8 28 0" stroke="#4e7a3a" stroke-width="3.5" fill="none"/>
+      <circle cx="84" cy="36" r="5" fill="#d96c8a"/><circle cx="116" cy="36" r="5" fill="#e8a13a"/>
+      <path d="M74 52 q-4 26 4 40 M126 52 q4 26 -4 40" stroke="${hair}" stroke-width="7" fill="none" stroke-linecap="round"/>
+      <circle cx="89" cy="64" r="8.5" fill="none" stroke="#8a6d3b" stroke-width="2.5"/><circle cx="111" cy="64" r="8.5" fill="none" stroke="#8a6d3b" stroke-width="2.5"/>
+      <path d="M97.5 64 h5 M80.5 62 l-7 -3 M119.5 62 l7 -3" stroke="#8a6d3b" stroke-width="2.5"/>
+      <circle cx="72" cy="78" r="3.5" fill="#e8c87a"/><circle cx="128" cy="78" r="3.5" fill="#e8c87a"/>`;
+  } else if(person.hairStyle==='cap'){
+    hairTop=`<path d="M72 56 a28 26 0 0 1 56 0 l4 6 h-64 Z" fill="${hair}"/>
+      <path d="M100 30 q2 -13 15 -16 q1 13 -15 16 M100 30 q-2 -11 -13 -14 q0 11 13 14" fill="#4e7a3a"/>
+      <path d="M74 60 q-3 20 3 32 M126 60 q3 20 -3 32" stroke="#7a4a2b" stroke-width="7" fill="none" stroke-linecap="round"/>`;
+  } else if(person.hairStyle==='hood'){
+    hairTop=`<path d="M66 78 a34 40 0 0 1 68 0 l-8 14 q-26 -12 -52 0 Z" fill="${hair}"/>
+      <path d="M78 92 q22 10 44 0 l-4 16 q-18 8 -36 0 Z" fill="${hair}" opacity=".85"/>`;
+  } else if(person.hairStyle==='sunhat'){
+    hairTop=`<path d="M58 46 a42 20 0 0 1 84 0 Z" fill="#e8c87a" stroke="#b89a4a" stroke-width="2.5"/>
+      <ellipse cx="100" cy="47" rx="56" ry="9" fill="#d9b45e" stroke="#b89a4a" stroke-width="2"/>
+      <circle cx="132" cy="40" r="7" fill="#d96c8a"/><circle cx="68" cy="40" r="6" fill="#e8a13a"/>
+      <path d="M74 56 q-4 28 4 44 M126 56 q4 28 -4 44" stroke="${hair}" stroke-width="8" fill="none" stroke-linecap="round"/>`;
+  } else if(person.hairStyle==='beard'){
+    hairTop=`<path d="M70 52 a30 28 0 0 1 60 0 q-8 -14 -30 -14 q-22 0 -30 14" fill="${hair}"/>
+      <path d="M76 78 q24 44 24 62 q0 -18 24 -62 q-24 12 -48 0" fill="${hair}"/>
+      <path d="M84 92 q16 30 16 44 M116 92 q-16 30 -16 44" stroke="#b8b2a4" stroke-width="3" fill="none"/>`;
+  }
+  if(person.tool==='shears') tool=`<path d="M144 166 l16 18 M160 166 l-16 18" stroke="#8a8f96" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="140" cy="162" r="5" fill="none" stroke="#a3542e" stroke-width="3.5"/><circle cx="164" cy="162" r="5" fill="none" stroke="#a3542e" stroke-width="3.5"/>`;
+  else if(person.tool==='can') tool=`<path d="M126 158 h32 l-5 28 h-22 Z" fill="#3a6ea5" stroke="#2c557f" stroke-width="2.5"/>
+    <path d="M158 162 l18 -12 M126 164 q-14 2 -17 14" stroke="#3a6ea5" stroke-width="5.5" fill="none" stroke-linecap="round"/>
+    <circle cx="180" cy="144" r="3.5" fill="#7fb2dd"/><circle cx="172" cy="134" r="3" fill="#7fb2dd"/>`;
+  else if(person.tool==='staff') tool=`<path d="M150 70 L142 240" stroke="#7a4a2b" stroke-width="6" stroke-linecap="round"/>
+    <circle cx="151" cy="58" r="13" fill="#a8d4f0" stroke="#3a6ea5" stroke-width="3"/><circle cx="146" cy="53" r="4" fill="#fff"/>`;
+  else if(person.tool==='fan') tool=`<path d="M140 168 L172 128 A46 46 0 0 0 116 122 Z" fill="#e8a13a" stroke="#b87a24" stroke-width="2.5"/>
+    <path d="M140 168 L158 130 M140 168 L140 124 M140 168 L122 130" stroke="#b87a24" stroke-width="2.5"/>`;
+  if(o.apprentice){
+    return `<svg viewBox="0 0 200 260" role="img" aria-label="Apprentice gardener">
+      <ellipse cx="96" cy="248" rx="52" ry="8" fill="#000" opacity=".14"/>
+      <path d="M74 168 L70 232 L90 232 L96 188 L102 232 L122 232 L118 168 Z" fill="#5a6e8c" stroke="#42536e" stroke-width="2.5"/>
+      <path d="M66 232 h28 v9 h-32 Z M100 232 h28 v9 h-32 Z" fill="#6d4520"/>
+      <path d="M70 110 L122 110 L118 176 L74 176 Z" fill="#e8ddc4" stroke="#c9b892" stroke-width="2.5"/>
+      <path d="M81 110 L111 110 L109 172 L83 172 Z" fill="#7ba05b" stroke="#4e6a38" stroke-width="2.5"/>
+      <path d="M81 110 L71 90 M111 110 L121 90" stroke="#4e6a38" stroke-width="5"/>
+      <rect x="88" y="142" width="17" height="17" rx="3" fill="#4e6a38"/>
+      <path d="M96 154 q0 -8 7 -10 q1 8 -7 10 M96 154 q0 -8 -7 -10 q-1 8 7 10" fill="#a8cc84"/>
+      <path d="M72 118 Q46 134 50 162" stroke="#e8b48c" stroke-width="12" fill="none" stroke-linecap="round"/>
+      <circle cx="51" cy="166" r="8" fill="#f2c49b" stroke="#c98f66" stroke-width="2"/>
+      <path d="M120 118 Q148 128 144 154" stroke="#e8b48c" stroke-width="12" fill="none" stroke-linecap="round"/>
+      <circle cx="144" cy="158" r="8" fill="#f2c49b" stroke="#c98f66" stroke-width="2"/>
+      <path d="M130 158 h34 l-5 30 h-24 Z" fill="#3a6ea5" stroke="#2c557f" stroke-width="2.5"/>
+      <path d="M164 162 l20 -13 M130 164 q-16 2 -19 16" stroke="#3a6ea5" stroke-width="6" fill="none" stroke-linecap="round"/>
+      <circle cx="188" cy="144" r="3.5" fill="#7fb2dd"/><circle cx="180" cy="134" r="3" fill="#7fb2dd"/>
+      <path d="M80 90 h32 l4 24 h-40 Z" fill="#c96f4a" stroke="#a3542e" stroke-width="2.5"/>
+      <circle cx="96" cy="66" r="28" fill="#f2c49b" stroke="#d9a878" stroke-width="2"/>
+      <path d="M68 62 a28 28 0 0 1 56 0 l1 18 q-5 -14 -12 -19 q-17 9 -34 0 q-7 5 -12 19 Z" fill="#7a4a2b"/>
+      <ellipse cx="85" cy="68" rx="4" ry="5.5" fill="#2e4630"/><ellipse cx="107" cy="68" rx="4" ry="5.5" fill="#2e4630"/>
+      <circle cx="86.5" cy="66" r="1.6" fill="#fff"/><circle cx="108.5" cy="66" r="1.6" fill="#fff"/>
+      <path d="M78 59 q7 -4 13 -1 M101 58 q7 -3 13 1" stroke="#5d3a20" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+      <path d="M86 83 q10 8 20 0 q-10 10 -20 0" fill="#b8546e"/>
+      <circle cx="75" cy="79" r="6" fill="#e89a8a" opacity=".65"/><circle cx="117" cy="79" r="6" fill="#e89a8a" opacity=".65"/>
+      <path d="M66 44 a30 18 0 0 1 60 0 Z" fill="#c98a2d" stroke="#a8742a" stroke-width="2.5"/>
+      <ellipse cx="96" cy="45" rx="40" ry="8" fill="#a8742a" stroke="#8a5f20" stroke-width="2"/>
+      <path d="M96 27 q1 -13 15 -16 q1 13 -15 16 M96 27 q-1 -11 -12 -14 q0 11 12 14" fill="#4e7a3a" stroke="#3a5f2c" stroke-width="1.5"/>
+    </svg>`;
+  }
+  return `<svg viewBox="0 0 200 260" role="img" aria-label="${person.name}">
+    <ellipse cx="100" cy="248" rx="54" ry="8" fill="#000" opacity=".14"/>
+    <path d="M82 138 q-16 52 -24 106 l84 0 q-8 -54 -24 -106 q-18 8 -36 0" fill="${dress}" stroke="#33482a" stroke-width="3"/>
+    <path d="M84 150 q-6 48 -10 92 M100 154 l0 90 M116 150 q6 48 10 92" stroke="#000" stroke-width="2" opacity=".18" fill="none"/>
+    <path d="M60 228 q40 14 80 0 l2 12 q-42 14 -84 0 Z" fill="#c98a2d"/>
+    <circle cx="76" cy="196" r="6" fill="#d96c8a" stroke="#a84a68" stroke-width="2"/><circle cx="124" cy="210" r="6" fill="#e8a13a" stroke="#b87a24" stroke-width="2"/>
+    <path d="M78 104 q22 -10 44 0 l4 38 q-26 10 -52 0 Z" fill="${bodice}" stroke="#00000033" stroke-width="2.5"/>
+    <path d="M78 104 q22 14 44 0 l-4 14 q-18 10 -36 0 Z" fill="#e8ddc4"/>
+    <circle cx="100" cy="126" r="6" fill="#e8c87a" stroke="#b89a4a" stroke-width="2"/>
+    <path d="M80 110 Q52 126 50 156" stroke="${bodice}" stroke-width="15" fill="none" stroke-linecap="round"/>
+    <path d="M50 156 q-2 14 6 20" stroke="${skin}" stroke-width="10" fill="none" stroke-linecap="round"/>
+    <path d="M120 110 Q150 122 148 148" stroke="${bodice}" stroke-width="15" fill="none" stroke-linecap="round"/>
+    <path d="M148 148 q4 12 -4 18" stroke="${skin}" stroke-width="10" fill="none" stroke-linecap="round"/>
+    ${tool}
+    <rect x="90" y="84" width="20" height="22" rx="7" fill="${skin}"/>
+    <circle cx="100" cy="62" r="27" fill="${skin}" stroke="#d9a878" stroke-width="2"/>
+    ${hairTop}
+    <ellipse cx="89" cy="65" rx="3.2" ry="4.4" fill="#2e4630"/><ellipse cx="111" cy="65" rx="3.2" ry="4.4" fill="#2e4630"/>
+    <circle cx="90.2" cy="63.5" r="1.2" fill="#fff"/><circle cx="112.2" cy="63.5" r="1.2" fill="#fff"/>
+    <path d="M82 54 q7 -3.5 13 -1 M105 53 q7 -2.5 13 1" stroke="#4a3350" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    <path d="M92 81 q8 5 16 0" stroke="#b8546e" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+    <circle cx="79" cy="76" r="5.5" fill="#e89a8a" opacity=".6"/><circle cx="121" cy="76" r="5.5" fill="#e89a8a" opacity=".6"/>
+    ${extra}
+  </svg>`;
+}
+const APPRENTICE={name:'You', skin:'#f2c49b'};
+function pollinatorSVG(kind){
+  if(kind==='bee') return `<svg width="46" height="40" viewBox="0 0 64 56"><ellipse cx="32" cy="36" rx="17" ry="13" fill="#e8c83a"/><path d="M26 25 v22 M36 24 v24" stroke="#4a3a1e" stroke-width="6"/><ellipse cx="23" cy="17" rx="12" ry="7" fill="#dceefb" opacity=".92" transform="rotate(-24 23 17)"/><ellipse cx="43" cy="17" rx="12" ry="7" fill="#dceefb" opacity=".92" transform="rotate(24 43 17)"/><circle cx="48" cy="34" r="2.6" fill="#2e4630"/></svg>`;
+  return `<svg width="46" height="40" viewBox="0 0 64 56"><ellipse cx="17" cy="22" rx="14" ry="10" fill="#b8a8e0" transform="rotate(-28 17 22)"/><ellipse cx="47" cy="22" rx="14" ry="10" fill="#b8a8e0" transform="rotate(28 47 22)"/><ellipse cx="19" cy="40" rx="11" ry="8" fill="#d96c8a" transform="rotate(24 19 40)"/><ellipse cx="45" cy="40" rx="11" ry="8" fill="#d96c8a" transform="rotate(-24 45 40)"/><rect x="29" y="14" width="6" height="34" rx="3" fill="#4a3350"/></svg>`;
+}
+
+/* ---------- sound (synthesized, original) ---------- */
+let audioCtx=null;
+function tone(freq,dur,type,vol){
+  try{
+    audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+    const o=audioCtx.createOscillator(), g=audioCtx.createGain();
+    o.type=type||'sine'; o.frequency.value=freq;
+    g.gain.setValueAtTime(vol||.08,audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(.0001,audioCtx.currentTime+(dur||.18));
+    o.connect(g).connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime+(dur||.18));
+  }catch(e){}
+}
+const sfx={
+  stage:()=>tone(660,.1,'triangle',.06), unstage:()=>tone(440,.09,'triangle',.05),
+  commit:()=>{tone(523,.16,'triangle',.09); setTimeout(()=>tone(784,.2,'triangle',.09),90);},
+  hurt:()=>tone(196,.25,'sawtooth',.05), bloom:()=>{[659,880,1175].forEach((f,i)=>setTimeout(()=>tone(f,.22,'sine',.08),i*95));},
+  win:()=>{[523,659,784,1047].forEach((f,i)=>setTimeout(()=>tone(f,.3,'triangle',.09),i*130));},
+  lose:()=>{[392,330,262].forEach((f,i)=>setTimeout(()=>tone(f,.32,'triangle',.08),i*160));},
+};
+
+/* ---------- state ---------- */
+const G={
+  screen:'title', wing:0, round:1, seasonIdx:0,
+  youLife:38, youMax:38, youWard:0, sap:3, sapNextBonus:0,
+  rivalLife:0, rivalMax:0, rivalWard:0, rivalBuff:0, intentIdx:0,
+  deck:[], hand:[], staged:[], discard:[], compost:0,
+  boons:[], pollinators:['bee'], log:[], hintText:'',
+  stats:{turns:0,damage:0,taken:0,bestChain:0,bestTurn:0,combos:0,duelsWon:0},
+  turning:'', busy:false, mirrorUsed:false,
+};
+const rival=()=>RIVALS[G.wing];
+const hasBoon=id=>G.boons.includes(id);
+function seasonSuit(){ return SUIT_ORDER[G.seasonIdx%4]; }
+function handSize(){ return (rival().ruleId==='overgrowth'?4:5)+(hasBoon('seeds')?1:0); }
+function sapPerTurn(){ return rival().ruleId==='drought'?2:3; }
+function cardCost(c){
+  let cost=c.cost;
+  if(rival().ruleId==='frost' && G.round===1 && c.suit==='rain') cost+=1;
+  return cost;
+}
+function log(msg){ G.log.unshift(msg); G.log=G.log.slice(0,4); }
+function toast(msg,ms){ if(params.get('shot')) return;
+  const t=$('toast'); t.textContent=msg; t.style.opacity=1;
+  clearTimeout(t._h); t._h=setTimeout(()=>t.style.opacity=0,ms||1500);
+}
+function floatNum(sideId,text,color){
+  const side=$(sideId), el=document.createElement('div');
+  el.className='floatNum'; el.textContent=text; el.style.color=color;
+  el.style.left=(40+rnd()*40)+'%'; el.style.top='120px';
+  side.appendChild(el); setTimeout(()=>el.remove(),1200);
+}
+
+/* ---------- deck / flow ---------- */
+function buildDeck(){
+  // 28-card duelling deck drawn from the 48-card illustrated set, seeded shuffle
+  const pool=shuffle(ALL_CARDS.slice());
+  const picked=[]; const perSuit={leaf:0,rain:0,sun:0,stone:0};
+  for(const c of pool){ if(perSuit[c.suit]<7){ picked.push(c); perSuit[c.suit]++; } if(picked.length>=28) break; }
+  return shuffle(picked.map(c=>Object.assign({},c)));
+}
+function startRun(){
+  G.wing=0; G.youLife=38; G.youMax=38; G.boons=[]; G.pollinators=['bee'];
+  G.stats={turns:0,damage:0,taken:0,bestChain:0,bestTurn:0,combos:0,duelsWon:0};
+  G.turning=''; startDuel();
+}
+function startDuel(){
+  const r=rival();
+  G.round=1; G.seasonIdx=G.wing; G.rivalLife=r.life; G.rivalMax=r.life;
+  G.rivalWard=0; G.rivalBuff=0; G.youWard=0; G.compost=0; G.intentIdx=0;
+  G.deck=buildDeck(); G.discard=[]; G.hand=[]; G.staged=[]; G.hintText='';
+  G.sapNextBonus=0; G.busy=false;
+  log(`You enter the ${r.wing}. ${r.name} is already pruning.`);
+  log(`House rule — ${r.rule}`);
+  drawCards(handSize());
+  G.sap=sapPerTurn();
+  show('duel'); render();
+  toast(`${r.wing} — ${r.name}`,1600);
+}
+function drawCards(n){
+  for(let i=0;i<n;i++){
+    if(G.deck.length===0){ G.deck=shuffle(G.discard); G.discard=[]; if(G.deck.length===0) break; }
+    if(G.hand.length>=8) break;
+    G.hand.push(G.deck.pop());
+  }
+}
+function currentIntent(){
+  const [kind,power]=rival().intents[G.intentIdx%rival().intents.length];
+  return {kind,power:power+(kind==='atk'?G.rivalBuff:0)};
+}
+function intentText(){
+  const it=currentIntent();
+  return {atk:`✕ Attack ${it.power} — ward up or out-bloom her`,
+          ward:`🛡 Ward +${it.power} — strike before the glass closes`,
+          heal:`🌱 Heal ${it.power} — burst past her Regrowth`,
+          buff:`🌿 Prune & buff: future attacks +${it.power}`}[it.kind];
+}
+
+/* ---------- bloom chain math ---------- */
+function chainInfo(cards){
+  let best=0, run=0, prev=null;
+  for(const c of cards){ run=(c.suit===prev)?run+1:1; prev=c.suit; best=Math.max(best,run); }
+  const compostFlowers=G.compost>=(hasBoon('compost')?3:5)?1:0;
+  const links=Math.max(0,best-1)+ (best>=2?compostFlowers:0);
+  const perLink=hasBoon('trellis')?0.45:0.3;
+  const mult=1+links*perLink;
+  return {best,links,mult,compostFlowers};
+}
+function preview(cards){
+  cards=cards||G.staged;
+  const ch=chainInfo(cards);
+  let base=0, ward=0, heal=0, draw=0, sapGain=0, counter=0, season=0, poll=0;
+  const suitsUsed=new Set();
+  for(const c of cards){
+    suitsUsed.add(c.suit);
+    if(c.kind==='atk'){
+      base+=c.power;
+      if(SUITS[c.suit].beats===rival().affinity) counter+=2;
+      if(c.suit===seasonSuit()) season+=hasBoon('dial')?4:2;
+      if(c.suit==='leaf' && G.pollinators.includes('bee')) poll+=1;
+    }
+    if(c.kind==='ward') ward+=c.power;
+    if(c.kind==='heal') heal+=c.power;
+    if(c.kind==='draw') draw+=c.power;
+    if(c.kind==='sap') sapGain+=c.power;
+  }
+  const damage=Math.round(base*ch.mult)+counter+season+poll;
+  const cross=suitsUsed.size===4;
+  return {ch,base,damage,ward,heal:heal+(cross?4:0),draw:draw+(cross?1:0),sapGain,counter,season,poll,cross};
+}
+function stagedCost(){ return G.staged.reduce((s,c)=>s+cardCost(c),0); }
+function sapLeft(){ return G.sap-stagedCost(); }
+
+function toggleStage(idx){
+  if(G.busy) return;
+  const card=G.hand[idx]; if(!card) return;
+  const at=G.staged.indexOf(card);
+  if(at>=0){ G.staged.splice(at,1); sfx.unstage(); }
+  else{
+    if(cardCost(card)>sapLeft()){ toast('Not enough Sap 💧',900); return; }
+    G.staged.push(card); sfx.stage();
+    if(rival().ruleId==='mirror' && G.staged.length===1 && !G.mirrorUsed){
+      G.mirrorUsed=true; G.youLife=Math.max(1,G.youLife-2);
+      log('Thorn Mirror bites back for 2.'); floatNum('youSide','−2','#a33b2e');
+    }
+  }
+  G.hintText=''; render();
+}
+function unstageAll(){ if(G.busy) return; G.staged=[]; sfx.unstage(); render(); }
+
+function endTurn(){
+  if(G.busy) return;
+  G.busy=true;
+  const p=preview();
+  const r=rival();
+  G.stats.turns++;
+  // commit staged cards
+  let dealt=0;
+  if(p.damage>0){
+    const absorbed=Math.min(G.rivalWard,p.damage);
+    G.rivalWard-=absorbed; dealt=p.damage-absorbed;
+    G.rivalLife-=dealt; G.stats.damage+=dealt;
+    floatNum('rivalSide','−'+dealt,'#a33b2e');
+    log(`Bloom chain ×${p.ch.mult.toFixed(2).replace(/0+$/,'').replace(/\.$/,'')} deals ${p.damage}${absorbed?` (${absorbed} warded)`:''}.`);
+  }
+  if(p.ch.best>=2){ G.stats.combos++; G.stats.bestChain=Math.max(G.stats.bestChain,p.ch.best); sfx.bloom(); }
+  if(p.ch.best>=3 && G.pollinators.includes('butterfly')){ G.youLife=clamp(G.youLife+2,0,G.youMax); log('Glasswing Butterfly heals you 2.'); }
+  if(p.cross){ log('🌈 Cross-Pollination! Rainbow Bloom: heal 4, draw 1.'); toast('🌈 CROSS-POLLINATION',1400); }
+  G.youWard+=p.ward;
+  if(p.heal>0) G.youLife=clamp(G.youLife+p.heal,0,G.youMax);
+  G.sapNextBonus+=p.sapGain;
+  if(dealt>G.stats.bestTurn){ G.stats.bestTurn=dealt;
+    G.turning=`Round ${G.round} in the ${r.wing}: a ×${p.ch.mult.toFixed(1)} bloom chain dealt ${dealt} — the turn the duel turned.`; }
+  sfx.commit();
+  // staged + unplayed hand go to compost/discard
+  const spent=G.staged.slice();
+  const unplayed=G.hand.filter(c=>!G.staged.includes(c));
+  G.compost+=unplayed.length;
+  G.discard.push(...spent,...unplayed);
+  G.hand=[]; G.staged=[];
+  render();
+  if(G.rivalLife<=0){ setTimeout(()=>duelWon(),650); return; }
+  setTimeout(()=>{
+    // regrowth
+    if(p.damage<r.regrow && G.rivalLife>0){
+      const grow=r.regrow>0?(r.ruleId==='roots'?12:6):0;
+      if(grow>0){ G.rivalLife=clamp(G.rivalLife+grow,0,G.rivalMax);
+        log(`🌱 Regrowth: only ${p.damage} damage — ${r.name} grows back +${grow}.`);
+        floatNum('rivalSide','+'+grow,'#4e7a3a'); }
+    }
+    rivalAct();
+    if(G.youLife<=0){ setTimeout(()=>runLost(),650); return; }
+    // next round
+    G.round++; G.seasonIdx++; G.intentIdx++; G.mirrorUsed=false;
+    /* ward persists until spent */
+    G.sap=sapPerTurn()+G.sapNextBonus; G.sapNextBonus=0;
+    drawCards(handSize()+p.draw);
+    G.busy=false; G.hintText='';
+    render();
+  },750);
+}
+function rivalAct(){
+  const it=currentIntent(), r=rival();
+  if(it.kind==='atk'){
+    let dmg=it.power-(hasBoon('gloves')?2:0); dmg=Math.max(0,dmg);
+    const absorbed=Math.min(G.youWard,dmg);
+    G.youWard-=absorbed; const dealt=dmg-absorbed;
+    G.youLife-=dealt; G.stats.taken+=dealt;
+    floatNum('youSide','−'+dealt,'#a33b2e'); sfx.hurt();
+    log(`${r.name} attacks for ${it.power}${absorbed?` (${absorbed} warded)`:''}.`);
+  } else if(it.kind==='ward'){ G.rivalWard+=it.power; log(`${r.name} raises a glass ward +${it.power}.`); }
+  else if(it.kind==='heal'){ G.rivalLife=clamp(G.rivalLife+it.power,0,G.rivalMax); log(`${r.name} tends her wounds +${it.power}.`); }
+  else if(it.kind==='buff'){ G.rivalBuff+=it.power; log(`${r.name} prunes for strength: attacks +${it.power}.`); }
+  render();
+}
+function duelWon(){
+  G.stats.duelsWon++; sfx.win();
+  const r=rival();
+  log(`First Bloom taken from ${r.name}!`);
+  if(G.wing>=RIVALS.length-1){ showEnd(true); return; }
+  // draft 3 boons not owned
+  const pool=shuffle(BOONS.filter(b=>!G.boons.includes(b.id)).slice());
+  const picks=pool.slice(0,3);
+  $('draftTitle').textContent=`${r.name} yields the First Bloom`;
+  $('draftSub').textContent=`Choose a seed boon before the ${RIVALS[G.wing+1].wing}. You heal 14 between wings.`;
+  $('draftRow').innerHTML=picks.map(b=>`
+    <div class="boonCard panel" data-boon="${b.id}" tabindex="0" role="button">
+      <div class="bart">${boonArt(b.art)}</div>
+      <div class="bname">${b.name}</div><div class="bdesc">${b.desc}</div>
+      <span class="tag">TAKE SEED</span>
+    </div>`).join('');
+  document.querySelectorAll('.boonCard').forEach(el=>{
+    el.addEventListener('click',()=>takeBoon(el.dataset.boon));
+  });
+  show('draft');
+}
+function takeBoon(id){
+  G.boons.push(id);
+  if(id==='bee'&&!G.pollinators.includes('bee')) G.pollinators.push('bee');
+  if(id==='butterfly'&&!G.pollinators.includes('butterfly')) G.pollinators.push('butterfly');
+  if(id==='can'){ G.youMax+=6; G.youLife=clamp(G.youLife+10,0,G.youMax); }
+  G.youLife=clamp(G.youLife+14,0,G.youMax);
+  G.wing++; sfx.bloom(); startDuel();
+}
+function runLost(){ sfx.lose(); showEnd(false); }
+function showEnd(won){
+  const s=G.stats;
+  $('endWrap').innerHTML=`
+    <span class="tag">${won?'ALL FIVE WINGS BLOOM FOR YOU':'THE GLASSHOUSE KEEPS ITS SECRET'}</span>
+    <h2 style="color:${won?'var(--leaf)':'var(--red)'}">${won?'🌸 VICTORY — FIRST BLOOM':'🥀 DEFEAT — PRUNED'}</h2>
+    <div class="sub">${won?'The Elder Gardener bows. The Great Glasshouse is yours to tend.'
+      :`${rival().name} keeps the ${rival().wing}. Compost is just next season's beginning.`}</div>
+    <div class="endFig"><div class="sway">${figureSVG(won?APPRENTICE:rival(),{apprentice:won})}</div></div>
+    <div class="statGrid">
+      <div class="statBox"><div class="sv">${s.duelsWon}/5</div><div class="sl">WINGS WON</div></div>
+      <div class="statBox"><div class="sv">${s.damage}</div><div class="sl">DAMAGE DEALT</div></div>
+      <div class="statBox"><div class="sv">×${(1+Math.max(0,s.bestChain-1)*0.5).toFixed(1)}</div><div class="sl">BEST BLOOM CHAIN</div></div>
+      <div class="statBox"><div class="sv">${s.turns}</div><div class="sl">TURNS PLAYED</div></div>
+      <div class="statBox"><div class="sv">${s.bestTurn}</div><div class="sl">BIGGEST TURN</div></div>
+      <div class="statBox"><div class="sv">${s.combos}</div><div class="sl">CHAIN COMBOS</div></div>
+      <div class="statBox"><div class="sv">${s.taken}</div><div class="sl">DAMAGE TAKEN</div></div>
+      <div class="statBox"><div class="sv">${G.boons.length}</div><div class="sl">SEED BOONS</div></div>
+    </div>
+    <div id="turningPoint"><b>Turning point:</b> ${G.turning||'No single turn decided it — the vine grew one leaf at a time.'}</div>
+    <div style="margin-top:16px; display:flex; gap:12px; justify-content:center">
+      <button class="btn" id="againBtn">↻ &nbsp;${won?'PLAY AGAIN':'TRY AGAIN'}</button>
+      <button class="btn ghost" id="titleBtn">Title screen</button>
+    </div>`;
+  show('end');
+  $('againBtn').addEventListener('click',startRun);
+  $('titleBtn').addEventListener('click',()=>{renderTitle(); show('title');});
+  if(won) sfx.win();
+}
+
+/* ---------- hint: Gardener's Eye ---------- */
+function hint(){
+  if(G.busy) return;
+  let best=null;
+  const n=G.hand.length;
+  for(let mask=1;mask<(1<<n);mask++){
+    const cards=G.hand.filter((_,i)=>mask>>i&1);
+    if(cards.reduce((s,c)=>s+cardCost(c),0)>G.sap) continue;
+    // order same suits together for the longest chain
+    const ordered=cards.slice().sort((a,b)=>SUIT_ORDER.indexOf(a.suit)-SUIT_ORDER.indexOf(b.suit));
+    const p=preview(ordered);
+    const score=p.damage+p.ward*0.7+p.heal*0.8+p.draw*3+(p.damage>=rival().regrow?6:0);
+    if(!best||score>best.score) best={cards:ordered,p,score};
+  }
+  if(!best){ G.hintText="Gardener's Eye: nothing affordable — end the turn and compost."; render(); return; }
+  G.staged=best.cards.slice();
+  const p=best.p;
+  G.hintText=`💡 Gardener's Eye staged: ${best.cards.map(c=>c.name).join(' → ')} = ${p.damage} damage`+
+    (p.damage>=rival().regrow?' — Regrowth beaten ✓':' — below Regrowth, consider warding instead');
+  sfx.stage(); render();
+}
+
+/* ---------- rendering ---------- */
+function show(name){
+  G.screen=name;
+  for(const [id,key] of [['titleScreen','title'],['duelScreen','duel'],['draftScreen','draft'],['endScreen','end']])
+    $(id).classList.toggle('on',key===name);
+}
+function renderTitle(){
+  $('ladder').innerHTML=RIVALS.map((r,i)=>`
+    <div class="rung panel ${i<G.stats.duelsWon?'done':''} ${i===G.stats.duelsWon?'next':''}">
+      <div class="fig"><div class="sway" style="animation-delay:${i*0.5}s">${figureSVG(r)}</div></div>
+      <div class="rname">${r.name}</div>
+      <div class="rwing">WING ${i+1} · ${r.wing.toUpperCase()}</div>
+      <div class="rrule">${r.rule}</div>
+      <div class="rlife">♥ ${r.life} · Regrowth ${r.regrow} · ${SUITS[r.affinity].name} affinity</div>
+    </div>`).join('');
+}
+function cardHTML(c,opts){
+  const o=Object.assign({mini:false,key:null,staged:false,unaffordable:false},opts||{});
+  return `<div class="card suit-${c.suit} ${o.mini?'mini':''} ${o.staged?'staged':''} ${o.unaffordable?'unaffordable':''}" ${o.idx!==undefined?`data-idx="${o.idx}"`:''}>
+    ${o.key?`<div class="ckey">${o.key}</div>`:''}
+    <div class="chead"><div class="cval">${c.value}</div><div class="ccost"><span>${cardCost(c)}</span></div></div>
+    <div class="cart">${cardArt(c)}</div>
+    <div class="cname">${c.name}</div>
+    <div class="ceff">${SUITS[c.suit].name} · ${effText(c)}</div>
+  </div>`;
+}
+function trellisSVG(){
+  const ch=chainInfo(G.staged);
+  const flowers=Math.max(0,ch.best-1)+ch.compostFlowers;
+  let blooms='';
+  for(let i=0;i<Math.min(flowers,7);i++){
+    const x=90+i*92, y=26-Math.sin(i*1.1)*9;
+    blooms+=`<g class="bloomPop" transform="translate(${x},${y})">
+      <circle cx="0" cy="-8" r="7" fill="#d96c8a"/><circle cx="-8" cy="2" r="7" fill="#e89ab2"/>
+      <circle cx="8" cy="2" r="7" fill="#e89ab2"/><circle cx="0" cy="0" r="5" fill="#f7d774"/></g>`;
+  }
+  const vineLen=flowers===0?60:120+flowers*92;
+  return `<svg width="100%" height="52" viewBox="0 0 720 52" preserveAspectRatio="none">
+    <path d="M8 44 H712 M8 14 H712" stroke="#8a6d3b" stroke-width="3" opacity=".55"/>
+    ${[90,210,330,450,570,690].map(x=>`<path d="M${x} 6 V48" stroke="#8a6d3b" stroke-width="3" opacity=".45"/>`).join('')}
+    <path d="M14 40 Q ${vineLen/2} ${6} ${vineLen} 30" stroke="#4e7a3a" stroke-width="5" fill="none" stroke-linecap="round"/>
+    ${blooms}
+    <g transform="translate(${Math.min(vineLen+16,690)},26)"><path d="M0 0 q10 -12 20 -10 q-2 12 -20 10" fill="#7ba05b"/></g>
+  </svg>`;
+}
+function seasonHTML(){
+  const cur=seasonSuit(), next=SUIT_ORDER[(G.seasonIdx+1)%4];
+  return `<div class="panel" style="padding:5px 14px; text-align:center">
+    <span style="font-size:11px;font-weight:900;letter-spacing:1.6px;color:#8a6d3b">🧭 SEASON DIAL</span>
+    <span style="font-size:16px;font-weight:800"> ${suitSVG(cur,22)} ${SUITS[cur].name} +${hasBoon('dial')?4:2}</span>
+    <span style="color:var(--ink2);font-weight:700"> → next ${SUITS[next].name}</span></div>`;
+}
+function render(){
+  if(G.screen!=='duel') return;
+  const r=rival(), p=preview(), ch=p.ch;
+  $('wingKicker').textContent=`WING ${G.wing+1} OF 5 · ${r.wing.toUpperCase()} · ${r.rule.split(':')[0].toUpperCase()}`;
+  $('wingName').textContent=r.name+"'s "+r.wing;
+  $('seasonBox').innerHTML=seasonHTML();
+  $('roundLbl').textContent='ROUND '+G.round;
+  $('deckLbl').textContent=`Deck ${G.deck.length} · Discard ${G.discard.length} · Compost ${G.compost}`;
+  // rival side
+  $('rivalSide').innerHTML=`
+    <div class="fig"><div class="sway">${figureSVG(r)}</div>${G.rivalWard>0?'<div class="wardDome"></div>':''}</div>
+    <div class="sname">${r.name}</div><div class="stitle">${r.title}</div>
+    <div class="lifeRow"><div class="lifeNum rival">${Math.max(0,G.rivalLife)}</div>
+      <div class="lifeLbl">RIVAL LIFE<br>${G.rivalWard>0?`🛡 Ward ${G.rivalWard}`:`${SUITS[r.affinity].name} affinity`}</div></div>
+    <div class="hpbar"><i class="rivalFill" style="width:${clamp(G.rivalLife/G.rivalMax*100,0,100)}%"></i></div>
+    <div id="intentBox"><div class="ihead">RIVAL INTENT — NEXT</div>${intentText()}
+      <div class="regrow">🌱 Regrowth: deal ≥${r.regrow} or she grows +${r.ruleId==='roots'?12:6}</div></div>`;
+  // you side
+  const sapPips=Array.from({length:Math.max(G.sap,3)},(_,i)=>`<span class="pip ${i<sapLeft()?'':'off'}"></span>`).join('');
+  const boonNames=G.boons.map(id=>BOONS.find(b=>b.id===id).name.replace(' Pollinator','').replace('Rich ','')).join(' · ');
+  $('youSide').innerHTML=`
+    <div class="fig"><div class="sway" style="animation-delay:.7s">${figureSVG(APPRENTICE,{apprentice:true})}</div>${G.youWard>0?'<div class="wardDome"></div>':''}</div>
+    <div class="sname">You · Apprentice</div><div class="stitle">CHALLENGER OF THE WINGS</div>
+    <div class="lifeRow"><div class="lifeNum you">${Math.max(0,G.youLife)}</div>
+      <div class="lifeLbl">YOUR LIFE / ${G.youMax}<br>${G.youWard>0?`🛡 Ward ${G.youWard}`:'no ward'}</div></div>
+    <div class="hpbar"><i class="youFill" style="width:${clamp(G.youLife/G.youMax*100,0,100)}%"></i></div>
+    <div id="sapBox">💧 Sap ${sapPips} ${sapLeft()}/${G.sap}</div>
+    <div id="boonRow">${G.pollinators.map(k=>pollinatorSVG(k)).join(' ')}<br>${boonNames||'Pollinators at your side'}</div>`;
+  // opponent hand backs
+  $('oppHand').innerHTML=Array.from({length:5},()=>'<div class="cardBack"></div>').join('');
+  $('oppHandLbl').textContent=`${r.name.toUpperCase()}'S HAND · ${SUITS[r.affinity].name.toUpperCase()} AFFINITY (counter it +2)`;
+  // trellis + chain
+  $('chainLbl').textContent=ch.best>=2?`🌸 BLOOM CHAIN ×${ch.best} — the vine is growing`:'🌸 BLOOM CHAIN — stage one suit in a row';
+  $('multLbl').textContent='×'+ch.mult.toFixed(2).replace(/0+$/,'').replace(/\.$/,'.0');
+  $('trellis').innerHTML=trellisSVG();
+  // staged row
+  $('stagedRow').innerHTML=G.staged.length
+    ? G.staged.map(c=>cardHTML(c,{mini:true,staged:true})).join('')
+    : `<div id="stagedEmpty">Stage cards here — same suit in a row grows the vine.<br>Preview shows the full math before you commit.</div>`;
+  // preview bar
+  if(G.staged.length===0){
+    $('previewBar').innerHTML=`Preview: stage cards to see <b>base × bloom multiplier</b> before END TURN commits.`;
+  } else {
+    const bits=[`base ${p.base} × bloom ×${p.ch.mult.toFixed(2).replace(/0+$/,'').replace(/\.$/,'')}`];
+    if(p.counter) bits.push(`counter +${p.counter}`);
+    if(p.season) bits.push(`season +${p.season}`);
+    if(p.poll) bits.push(`pollinator +${p.poll}`);
+    let tail='';
+    if(p.ward) tail+=` · 🛡 +${p.ward} ward`;
+    if(p.heal) tail+=` · 🌱 heal ${p.heal}`;
+    if(p.draw) tail+=` · draw ${p.draw}`;
+    if(p.cross) tail+=` · 🌈 Cross-Pollination`;
+    const verdict=p.damage>=G.rivalLife+G.rivalWard?'<span class="good">FIRST BLOOM! 🌸</span>'
+      : p.damage>=r.regrow?'<span class="good">Regrowth beaten ✓</span>'
+      : p.damage>0?`<span class="bad">below Regrowth ${r.regrow} — she will grow back</span>`:'';
+    $('previewBar').innerHTML=`Preview: ${bits.join(' ')} = <b>${p.damage} damage</b>${tail} ${verdict}`;
+  }
+  $('logLine').textContent=G.log[0]||'';
+  $('compostLbl').textContent=`♻ Compost ${G.compost} → next chain +${G.compost>=(hasBoon('compost')?3:5)?1:0} 🌸`;
+  // hand
+  $('handRow').innerHTML=G.hand.map((c,i)=>cardHTML(c,{
+    idx:i,key:i+1,staged:G.staged.includes(c),
+    unaffordable:!G.staged.includes(c)&&cardCost(c)>sapLeft(),
+  })).join('');
+  document.querySelectorAll('#handRow .card').forEach(el=>{
+    el.addEventListener('click',()=>toggleStage(parseInt(el.dataset.idx,10)));
+  });
+  $('hintLine').textContent=G.hintText;
+  $('endBtn').textContent=G.staged.length?`COMMIT ${p.damage} DMG ▶`:'END TURN ▶';
+}
+
+/* ---------- input ---------- */
+$('startBtn').addEventListener('click',()=>{ sfx.bloom(); startRun(); });
+$('endBtn').addEventListener('click',endTurn);
+$('undoBtn').addEventListener('click',unstageAll);
+$('hintBtn').addEventListener('click',hint);
+$('rulesBtn').addEventListener('click',()=>{
+  toast('Chain one suit → vine multiplier · beat Regrowth · compost feeds chains',2600);
+});
+document.addEventListener('keydown',e=>{
+  if(G.screen==='title'&&(e.key===' '||e.key==='Enter')){ startRun(); return; }
+  if(G.screen!=='duel') return;
+  if(e.key>='1'&&e.key<='8') toggleStage(parseInt(e.key,10)-1);
+  else if(e.key==='Enter'||e.key===' ') { e.preventDefault(); endTurn(); }
+  else if(e.key==='h'||e.key==='H') hint();
+  else if(e.key==='u'||e.key==='U') unstageAll();
+});
+function fit(){
+  const s=Math.min(innerWidth/1280, innerHeight/720);
+  $('app').style.transform=`scale(${s})`;
+  $('app').style.marginTop=((innerHeight-720*s)/2)+'px';
+}
+addEventListener('resize',fit);
+
+/* ---------- deterministic screenshot staging (?shot=...) ---------- */
+function stageShot(kind){
+  if(kind==='title'){ G.stats.duelsWon=2; renderTitle(); show('title'); return; }
+  if(kind==='win'||kind==='lose'){
+    G.wing=kind==='win'?4:2; G.stats={turns:23,damage:148,taken:41,bestChain:4,bestTurn:31,combos:11,duelsWon:kind==='win'?5:2};
+    G.boons=['bee','compost','dial']; G.turning='Round 6 in the Orchid Wing: a ×2.5 bloom chain dealt 31 through Madame Vine\'s ward — the turn the duel turned.';
+    showEnd(kind==='win'); return;
+  }
+  // cover: mid-duel vs Madame Vine, chain staged, preview live
+  G.wing=2; G.youLife=22; G.youMax=38; G.boons=['bee','compost']; G.pollinators=['bee','butterfly'];
+  G.stats={turns:9,damage:57,taken:18,bestChain:3,bestTurn:24,combos:4,duelsWon:2};
+  startDuel();
+  G.round=4; G.seasonIdx=2; G.rivalLife=24; G.rivalWard=4; G.youWard=6; G.compost=7; G.intentIdx=0;
+  const pick=name=>ALL_CARDS.find(c=>c.name===name);
+  G.hand=[pick('Fern Lance'),pick('Ivy Snare'),pick('Sun Lance'),pick('Thorn Volley'),pick('Rain Spear')].map(c=>Object.assign({},c));
+  G.staged=[G.hand[0],G.hand[1],G.hand[2]];
+  G.sap=3; G.log=['Madame Vine raises a glass ward +4.','Your compost feeds the next chain +2 🌸.'];
+  render();
+}
+renderTitle(); fit();
+const shot=params.get('shot');
+if(shot) stageShot(shot); else show('title');
+</script>
+</body>
+</html>
