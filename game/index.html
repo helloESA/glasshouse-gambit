@@ -240,6 +240,10 @@
   .sway{animation:sway 3.6s ease-in-out infinite; transform-origin:50% 100%}
   @keyframes bloomPop{0%{transform:scale(.4)} 60%{transform:scale(1.35)} 100%{transform:scale(1)}}
   .bloomPop{animation:bloomPop .45s ease-out}
+  @keyframes rivalLunge{0%{transform:translateX(0)} 35%{transform:translateX(26px) scale(1.06)} 100%{transform:translateX(0)}}
+  #rivalSide.acting{outline:4px solid #c96f4a; outline-offset:-4px; box-shadow:0 0 34px rgba(201,111,74,.75)}
+  #rivalSide.acting .fig{animation:rivalLunge .8s ease-in-out}
+  #rivalSide.acting #intentBox{background:linear-gradient(180deg,#f6cfae,#f0b98e)}
 </style>
 </head>
 <body>
@@ -836,22 +840,38 @@ function endTurn(){
   render();
   if(G.rivalLife<=0){ setTimeout(()=>duelWon(),650); return; }
   setTimeout(()=>{
-    // regrowth
+    // regrowth, shown as its own beat
     if(p.damage<r.regrow && G.rivalLife>0){
       const grow=r.regrow>0?(r.ruleId==='roots'?12:6):0;
       if(grow>0){ G.rivalLife=clamp(G.rivalLife+grow,0,G.rivalMax);
         log(`Regrowth: only ${p.damage} damage — ${r.name} grows back +${grow}.`);
-        floatNum('rivalSide','+'+grow,'#4e7a3a'); }
+        render(); floatNum('rivalSide','+'+grow,'#4e7a3a'); toast('REGROWTH +'+grow,1100); }
     }
-    rivalAct();
-    if(G.youLife<=0){ setTimeout(()=>runLost(),650); return; }
-    // next round
-    G.round++; G.seasonIdx++; G.intentIdx++; G.mirrorUsed=false;
-    /* ward persists until spent */
-    G.sap=sapPerTurn()+G.sapNextBonus; G.sapNextBonus=0;
-    drawCards(handSize()+p.draw);
-    G.busy=false; G.hintText='';
-    render();
+    // rival's turn, staged so the player sees it happen
+    setTimeout(()=>{
+      const it=currentIntent();
+      const verb={atk:'attacks',ward:'raises a ward',heal:'tends her wounds',buff:'prunes for strength'}[it.kind];
+      toast(`${r.name.toUpperCase()} ${verb.toUpperCase()} ${it.power}`,1300);
+      log(`${r.name}'s turn — ${verb} ${it.power}.`);
+      render();
+      $('rivalSide').classList.add('acting');
+      setTimeout(()=>{
+        rivalAct();
+        render();
+        $('rivalSide').classList.add('acting');
+        if(G.youLife<=0){ setTimeout(()=>runLost(),800); return; }
+        setTimeout(()=>{
+          // next round
+          G.round++; G.seasonIdx++; G.intentIdx++; G.mirrorUsed=false;
+          /* ward persists until spent */
+          G.sap=sapPerTurn()+G.sapNextBonus; G.sapNextBonus=0;
+          drawCards(handSize()+p.draw);
+          G.busy=false; G.hintText='';
+          render();
+          toast('YOUR TURN',900);
+        },950);
+      },850);
+    },650);
   },750);
 }
 function rivalAct(){
