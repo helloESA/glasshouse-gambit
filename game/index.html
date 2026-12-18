@@ -244,6 +244,15 @@
   #rivalSide.acting{outline:4px solid #c96f4a; outline-offset:-4px; box-shadow:0 0 34px rgba(201,111,74,.75)}
   #rivalSide.acting .fig{animation:rivalLunge .8s ease-in-out}
   #rivalSide.acting #intentBox{background:linear-gradient(180deg,#f6cfae,#f0b98e)}
+  #rulesOverlay{position:absolute; inset:0; background:rgba(38,54,38,.55); z-index:60; display:none;
+    align-items:center; justify-content:center}
+  #rulesOverlay.open{display:flex}
+  #rulesCard{width:860px; max-height:640px; overflow:auto; background:linear-gradient(180deg,#fff8e7,#f3e3bc);
+    border:3px solid #b98a44; border-radius:16px; padding:22px 30px; text-align:left; font-size:17px; line-height:1.45}
+  #rulesCard h2{margin:0 0 10px; font-size:28px; color:#3a5f2c}
+  #rulesCard table{width:100%; border-collapse:collapse; margin:6px 0 12px}
+  #rulesCard td{padding:5px 10px 5px 0; vertical-align:top; border-bottom:1px solid #e2cf9e}
+  #rulesCard td:first-child{font-weight:900; white-space:nowrap; color:#8a3f1c; width:190px}
 </style>
 </head>
 <body>
@@ -273,7 +282,10 @@
     <div id="howto" class="panel">
       <b>How to play:</b> stage cards (click or keys 1–5), then <b>COMMIT</b>. One suit in a row grows the
       <b>Bloom Chain vine</b> — its length multiplies your attack. Beat the rival's <b>Regrowth</b> threshold or they grow back.
-      Spent hands become <b>Compost</b> that feeds the next chain; draft a <b>seed boon</b> after every wing.
+      Spent hands become <b>Compost</b> that feeds the next chain; draft a <b>seed boon</b> after every wing.<br>
+      <b>Card stats:</b> big number = <b>ATK</b> power · droplet = <b>Sap cost</b> · <b>Ward = DEF</b> (absorbs damage first) ·
+      <b>Heal</b> restores life · <b>Draw</b> adds cards next turn. Suits counter in a cycle: Leaf &gt; Stone &gt; Sun &gt; Rain &gt; Leaf (+2 ATK).
+      Full guide: <b>Rules</b> button in the duel.
     </div>
   </section>
 
@@ -305,6 +317,25 @@
       <button class="btn" id="endBtn">END TURN ▶</button>
       <button class="btn ghost small" id="rulesBtn">Rules</button>
     </div>
+    <div id="rulesOverlay"><div id="rulesCard">
+      <h2>How the duel works</h2>
+      <table>
+        <tr><td>ATK (big number)</td><td>Attack power. Staged ATK cards add up, then the Bloom Chain multiplier applies. This is the damage the rival takes, minus their Ward.</td></tr>
+        <tr><td>Sap cost (droplet)</td><td>Energy. You get 3 Sap per turn; staging a card spends its cost. Unstage to refund.</td></tr>
+        <tr><td>Ward = DEF</td><td>Shield points. Ward absorbs damage before life does, for you and for the rival. It stays until spent.</td></tr>
+        <tr><td>Heal</td><td>Restores that much life, up to your maximum.</td></tr>
+        <tr><td>Draw</td><td>Draw that many extra cards at the start of next turn.</td></tr>
+        <tr><td>Suits &amp; counter</td><td>Leaf, Rain, Sun, Stone — different colour and shape. Counter cycle Leaf &gt; Stone &gt; Sun &gt; Rain &gt; Leaf: a countering suit deals +2 ATK.</td></tr>
+        <tr><td>Bloom Chain</td><td>Stage cards of one suit in a row and the vine grows: chain length sets the multiplier shown in the preview bar before you commit.</td></tr>
+        <tr><td>Rival Intent</td><td>The rival telegraphs next move — Attack, Ward, Heal or Buff — so your turn is the answer to a known threat.</td></tr>
+        <tr><td>Regrowth</td><td>Deal less than the threshold in one turn and the rival grows life back. Commit one big chain instead of chipping.</td></tr>
+        <tr><td>Compost</td><td>Unplayed cards become compost, which feeds bonus flowers into your next chain.</td></tr>
+        <tr><td>Season Dial</td><td>Each round a new suit is in season and hits harder. The dial shows now and next.</td></tr>
+        <tr><td>Cross-Pollination</td><td>Stage all four suits in one turn for a Rainbow Bloom: heal and draw.</td></tr>
+        <tr><td>Seed boons</td><td>Win a wing, draft one of three permanent boons, climb to the next rival. Clear all five wings to take the First Bloom.</td></tr>
+      </table>
+      <button class="btn" id="rulesClose">CLOSE</button>
+    </div></div>
   </section>
 
   <!-- DRAFT -->
@@ -506,7 +537,7 @@ for(const suit of SUIT_ORDER) CARD_NAMES[suit].forEach((name,i)=>{
   ALL_CARDS.push({id:suit+i, suit, name, value, cost, kind, power});
 });
 function effText(c){
-  return {atk:`Attack ${c.power}`, ward:`Ward +${c.power}`, heal:`Heal ${c.power}`,
+  return {atk:`ATK ${c.power}`, ward:`DEF Ward +${c.power}`, heal:`Heal ${c.power}`,
           draw:`Draw ${c.power}`, sap:`+${c.power} Sap`}[c.kind];
 }
 
@@ -1153,9 +1184,9 @@ $('undoBtn').addEventListener('click',unstageAll);
 $('hintBtn').innerHTML=icon('eye',19,'#2e4630')+" Gardener's Eye (H)";
 $('hintBtn').addEventListener('click',hint);
 $('rulesBtn').innerHTML=icon('book',19,'#2e4630')+' Rules';
-$('rulesBtn').addEventListener('click',()=>{
-  toast('Chain one suit → vine multiplier · beat Regrowth · compost feeds chains',2600);
-});
+$('rulesBtn').addEventListener('click',()=>{ $('rulesOverlay').classList.add('open'); });
+$('rulesClose').addEventListener('click',()=>{ $('rulesOverlay').classList.remove('open'); });
+$('rulesOverlay').addEventListener('click',e=>{ if(e.target.id==='rulesOverlay') e.target.classList.remove('open'); });
 document.addEventListener('keydown',e=>{
   if(G.screen==='title'&&(e.key===' '||e.key==='Enter')){ startRun(); return; }
   if(G.screen!=='duel') return;
